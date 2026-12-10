@@ -1,7 +1,9 @@
 import Pill from '@/components/Pill';
 import Flash from '@/components/Flash';
+import WaButtons, { WaButton } from '@/components/WaButtons';
+import { paymentParams, reminderNotice, waNotice, type SentLog } from '@/lib/textos';
 import { createClient, type Profile } from '@/lib/supabase/server';
-import { loadHolidays } from '@/lib/whatsapp';
+import { loadHolidays } from '@/lib/avisos';
 import { MONTHS, cuotaStatus, fmtDate, money, monthKey, monthLabel, todayAR } from '@/lib/dates';
 import { deletePayment, registerPayment } from '../actions';
 
@@ -29,16 +31,19 @@ function Chart({ months, values, current }: { months: string[]; values: number[]
   );
 }
 
-export default async function Ganancias({ searchParams }: { searchParams: { mes?: string; ok?: string; error?: string } }) {
+export default async function Ganancias({ searchParams }: { searchParams: { mes?: string; ok?: string; error?: string; recibo?: string; monto?: string } }) {
   const supabase = createClient();
   const k = /^\d{4}-\d{2}$/.test(searchParams.mes || '') ? searchParams.mes! : monthKey(todayAR());
   const months = monthsBack(k, 6);
   const year = k.slice(0, 4);
-  const [{ data: st }, { data: pays }, holidays] = await Promise.all([
+  const [{ data: st }, { data: pays }, holidays, { data: waLog }] = await Promise.all([
     supabase.from('profiles').select('*').eq('role', 'alumna').eq('active', true).order('full_name'),
     supabase.from('payments').select('*').gte('paid_on', `${Math.min(+year, +months[0].slice(0, 4))}-01-01`).order('paid_on', { ascending: false }),
     loadHolidays(),
+    supabase.from('messages').select('student_id, type, created_at').eq('channel', 'whatsapp').eq('status', 'manual')
+      .in('type', ['recordatorio', 'vencida']).gte('created_at', new Date(Date.now() - 45 * 864e5).toISOString()),
   ]);
+  const log = (waLog || []) as SentLog[];
   const students = (st || []) as Profile[];
   const all = pays || [];
   const inMonth = all.filter((p: any) => monthKey(p.paid_on) === k);
@@ -52,6 +57,9 @@ export default async function Ganancias({ searchParams }: { searchParams: { mes?
   inMonth.forEach((p: any) => { byMethod[p.method] = (byMethod[p.method] || 0) + p.amount; });
   const name = (id: string) => students.find((s) => s.id === id)?.full_name || 'Alumna dada de baja';
   const monthOptions = monthsBack(monthKey(todayAR()), 18).reverse();
+  // Recién registrado un pago: botón para mandarle la confirmación por WhatsApp.
+  const paid = searchParams.recibo ? students.find((s) => s.id === searchParams.recibo) : undefined;
+  const receipt = paid?.next_due ? [waNotice(paid, 'pago', paymentParams(paid, Number(searchParams.monto) || paid.fee, paid.next_due))] : [];
 
   return (
     <>
@@ -65,6 +73,7 @@ export default async function Ganancias({ searchParams }: { searchParams: { mes?
         </form>
       </div>
       <Flash sp={searchParams} />
+      <WaButtons notices={receipt} title="Mandale la confirmación del pago por WhatsApp" />
       <div className="kpis">
         <div className="kpi"><span className="label">Cobrado en el mes</span><span className="v">{money(total)}</span><span className="s">{inMonth.length} pagos</span></div>
         <div className="kpi"><span className="label">Esperado</span><span className="v">{money(expected)}</span><span className="s">suma de cuotas activas</span></div>
@@ -83,11 +92,11 @@ export default async function Ganancias({ searchParams }: { searchParams: { mes?
             <label className="field"><span>Fecha</span><input className="input" name="paid_on" type="date" defaultValue={todayAR()} required /></label>
             <label className="field"><span>Medio</span><select className="input" name="method"><option>Transferencia</option><option>Efectivo</option><option>Mercado Pago</option></select></label>
           </div>
-          <p className="muted" style={{ fontSize: '.82rem' }}>Al registrarlo, el próximo vencimiento se corre un mes y la alumna recibe la confirmación por WhatsApp.</p>
+          <p className="muted" style={{ fontSize: '.82rem' }}>Al registrarlo, el próximo vencimiento se corre un mes a la alumna le llega la confirmación por mail y te aparece el botón para mandársela por WhatsApp.</p>
           <div><button className="btn primary" type="submit">Registrar pago</button></div>
           {pending.length > 0 && <div className="list"><span className="label">Sin pago en {monthLabel(k)}</span>
-            {pending.map((s) => { const c = cuotaStatus(s.next_due, holidays); return (
-              <div className="row" key={s.id}><span>{s.full_name}</span><span style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}><span className="num muted">{money(s.fee)}</span><Pill k={c.k}>{c.t}</Pill></span></div>); })}
+            {pending.map((s) => { const c = cuotaStatus(s.next_due, holidays); const n = reminderNotice(s, holidays, log); return (
+              <div className="row" key={s.id}><span>{s.full_name}</span><span style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}><span className="num muted">{money(s.fee)}</span><Pill k={c.k}>{c.t}</Pill>{n && <WaButton n={n} label="Recordar por WhatsApp" />}</span></div>); })}
           </div>}
         </form>
       </div>

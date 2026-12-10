@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Pill from '@/components/Pill';
 import { createClient, type Profile } from '@/lib/supabase/server';
-import { loadHolidays } from '@/lib/whatsapp';
+import { loadHolidays } from '@/lib/avisos';
 import { DAYS, cuotaStatus, fmtDateLong, money, monthKey, MONTHS_L, monthLabel, todayAR, parse } from '@/lib/dates';
 
 export default async function Resumen() {
@@ -29,7 +29,7 @@ export default async function Resumen() {
         <div className="kpi"><span className="label">Alumnas activas</span><span className="v">{active.length}</span><span className="s">{all.length - active.length} inactivas</span></div>
         <div className="kpi"><span className="label">Cobrado en {MONTHS_L[+mk.slice(5) - 1]}</span><span className="v">{money(cobrado)}</span><span className="s">{(pays || []).length} pagos registrados</span></div>
         <div className="kpi"><span className="label">Cuotas a revisar</span><span className="v">{att.length}</span><span className="s">por vencer o vencidas</span></div>
-        <div className="kpi"><span className="label">WhatsApp hoy</span><span className="v">{(msgs || []).length}</span><span className="s">avisos enviados</span></div>
+        <div className="kpi"><span className="label">Avisos hoy</span><span className="v">{(msgs || []).length}</span><span className="s">mails y WhatsApp</span></div>
       </div>
       <div className="cols">
         <section className="panel">

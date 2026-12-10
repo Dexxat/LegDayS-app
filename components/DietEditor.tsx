@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
+import WaButtons from '@/components/WaButtons';
+import type { WaNotice } from '@/lib/textos';
 import type { Diet } from '@/lib/types';
 import { saveDiet } from '@/app/admin/actions';
 
@@ -10,7 +12,7 @@ export default function DietEditor({ students, diets }: { students: S[]; diets: 
   const [sid, setSid] = useState(students[0]?.id);
   const [draft, setDraft] = useState<Diet>(() => structuredClone(diets[students[0]?.id] || empty));
   const [applyTo, setApplyTo] = useState<string[]>([]);
-  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; message: string; notices?: WaNotice[] } | null>(null);
   const [pending, start] = useTransition();
 
   useEffect(() => { setDraft(structuredClone(diets[sid] || empty)); setApplyTo([]); }, [sid, diets]);
@@ -22,6 +24,7 @@ export default function DietEditor({ students, diets }: { students: S[]; diets: 
   return (
     <section className="panel">
       {msg && <p className={`flash ${msg.ok ? '' : 'error'}`} role="status">{msg.message}</p>}
+      {msg?.notices && <WaButtons notices={msg.notices} />}
       <div className="panel-head">
         <label className="field" style={{ maxWidth: 280 }}><span>Alumna</span>
           <select className="input" value={sid} onChange={(e) => { setSid(e.target.value); setMsg(null); }}>
@@ -49,7 +52,7 @@ export default function DietEditor({ students, diets }: { students: S[]; diets: 
             onChange={(e) => setApplyTo((a) => e.target.checked ? [...a, s.id] : a.filter((x) => x !== s.id))} /> {s.full_name}</label>))}
       </div></div>
       <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap' }}>
-        <button className="btn primary" disabled={pending} onClick={save}>{pending ? 'Guardando…' : 'Guardar y avisar por WhatsApp'}</button>
+        <button className="btn primary" disabled={pending} onClick={save}>{pending ? 'Guardando…' : 'Guardar y avisar'}</button>
         <button className="btn ghost" onClick={() => { setDraft(structuredClone(diets[sid] || empty)); setMsg(null); }}>Descartar cambios</button>
       </div>
     </section>

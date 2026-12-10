@@ -1,42 +1,38 @@
 import { createServiceClient, type Profile } from '@/lib/supabase/server';
-import { fmtDateLong, money, reminderDate, todayAR } from '@/lib/dates';
+import { describeError } from '@/lib/whatsapp-status';
+import { normalizePhone } from '@/lib/phone';
+import { TEXTS } from '@/lib/textos';
+
+export { normalizePhone } from '@/lib/phone';
 
 /**
- * Plantillas que hay que crear y aprobar en Meta (WhatsApp Manager > Plantillas de mensajes),
- * categoría "Utilidad", idioma Español (ARG). Las variables {{1}}, {{2}}... van en este orden.
+ * Envío AUTOMÁTICO por la API de WhatsApp de Meta (WhatsApp Business Cloud API).
+ *
+ * Hoy está APAGADO: los avisos salen por mail y la entrenadora manda el WhatsApp con el botón
+ * "Avisar por WhatsApp" (link wa.me con el texto ya escrito). Para prenderlo más adelante:
+ * número propio registrado en Meta, plantillas aprobadas y en Vercel WHATSAPP_API_ENABLED=true
+ * (además de WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_VERIFY_TOKEN y WHATSAPP_APP_SECRET).
+ *
+ * Plantillas a crear en Meta (WhatsApp Manager > Plantillas de mensajes), categoría "Utilidad",
+ * idioma Español (ARG). Las variables {{1}}, {{2}}... van en este orden y el texto es el de lib/textos.ts.
  */
 export const TEMPLATES = {
-  actualizacion: { name: 'legday_actualizacion', body: (p: string[]) => `Hola ${p[0]}! ${p[1]} en LegDay fue actualizada. Entrá a ${p[2]} para verla.` },
-  recordatorio: { name: 'legday_recordatorio_cuota', body: (p: string[]) => `Hola ${p[0]}! Te recordamos que tu cuota de LegDay (${p[1]}) vence el ${p[2]}. ¡Gracias!` },
-  pago: { name: 'legday_pago_recibido', body: (p: string[]) => `Hola ${p[0]}! Recibimos tu pago de ${p[1]}. Tu próximo vencimiento es el ${p[2]}. ¡Gracias!` },
-  bienvenida: { name: 'legday_bienvenida', body: (p: string[]) => `Hola ${p[0]}! Bienvenida a LegDay. Tu usuario es ${p[1]}. Entrá a ${p[2]} para ver tu rutina, tu dieta y tus horarios.` },
+  actualizacion: { name: 'legday_actualizacion', body: TEXTS.actualizacion },
+  recordatorio: { name: 'legday_recordatorio_cuota', body: TEXTS.recordatorio },
+  pago: { name: 'legday_pago_recibido', body: TEXTS.pago },
+  bienvenida: { name: 'legday_bienvenida', body: TEXTS.bienvenida },
 } as const;
-type Kind = keyof typeof TEMPLATES;
+export type TemplateKind = keyof typeof TEMPLATES;
 
-const site = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://legday.com.ar').replace(/^https?:\/\//, '');
-const firstName = (n: string) => n.split(' ')[0];
+/** La API de Meta solo se usa si está prendida a propósito. */
+export const isApiEnabled = () => process.env.WHATSAPP_API_ENABLED === 'true';
+/** Modo prueba: los mensajes se registran en el historial como "simulado" pero no se envían. */
+export const isDryRun = () => process.env.WHATSAPP_DRY_RUN === 'true';
 
-/**
- * Deja solo dígitos. Para Argentina, la API espera 549 + característica sin 0 + número sin 15
- * (10 dígitos nacionales). Acepta también formatos locales como "011 15 5523-8841" o "11 5523-8841".
- */
-export function normalizePhone(raw: string) {
-  let d = (raw || '').replace(/\D/g, '');
-  if (!d) return '';
-  if (d.startsWith('00')) d = d.slice(2);
-  let national: string;
-  if (d.startsWith('549')) national = d.slice(3);
-  else if (d.startsWith('54')) national = d.slice(2);
-  else national = d.replace(/^0/, '');
-  if (national.length === 12) {
-    // Tiene el "15" después de la característica (que puede ser de 2, 3 o 4 dígitos)
-    for (const k of [2, 3, 4]) if (national.slice(k, k + 2) === '15') { national = national.slice(0, k) + national.slice(k + 2); break; }
-  }
-  return national.length === 10 ? '549' + national : d;
-}
+type SendResult = { ok: boolean; id?: string; simulated?: boolean; error?: string };
 
-async function sendTemplate(to: string, kind: Kind, params: string[]) {
-  if (process.env.WHATSAPP_DRY_RUN === 'true') return { ok: true, id: 'dry-run' };
+async function sendTemplate(to: string, kind: TemplateKind, params: string[]): Promise<SendResult> {
+  if (isDryRun()) return { ok: true, id: 'dry-run', simulated: true };
   const v = process.env.WHATSAPP_API_VERSION || 'v21.0';
   const res = await fetch(`https://graph.facebook.com/${v}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
     method: 'POST',
@@ -53,64 +49,29 @@ async function sendTemplate(to: string, kind: Kind, params: string[]) {
     }),
   });
   const json: any = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, error: json?.error?.message || `HTTP ${res.status}` };
+  if (!res.ok) return { ok: false, error: describeError(json?.error?.code, json?.error?.error_data?.details || json?.error?.message || `HTTP ${res.status}`) };
   return { ok: true, id: json?.messages?.[0]?.id as string };
 }
 
-/** Envía y deja registro en el historial (también si falla, para poder reintentar). */
-export async function sendWhatsApp(student: Pick<Profile, 'id' | 'phone' | 'full_name'>, kind: Kind, params: string[]) {
+/**
+ * Envía por la API de Meta y deja registro en el historial (también si falla).
+ * Si la API está apagada no hace nada y devuelve false.
+ * Devuelve true solo si Meta aceptó el mensaje; la entrega real la confirma después el webhook.
+ */
+export async function sendWhatsApp(student: Pick<Profile, 'id' | 'phone' | 'full_name'>, kind: TemplateKind, params: string[]) {
+  if (!isApiEnabled()) return false;
   const db = createServiceClient();
   const body = TEMPLATES[kind].body(params);
   if (!student.phone) {
-    await db.from('messages').insert({ student_id: student.id, type: kind, body, status: 'error', error: 'La alumna no tiene WhatsApp cargado' });
+    await db.from('messages').insert({ student_id: student.id, type: kind, body, channel: 'whatsapp', status: 'error', error: 'La alumna no tiene WhatsApp cargado' });
     return false;
   }
   const r = await sendTemplate(student.phone, kind, params);
-  await db.from('messages').insert({ student_id: student.id, type: kind, body, status: r.ok ? 'sent' : 'error', wa_message_id: r.ok ? r.id : null, error: r.ok ? null : r.error });
-  return r.ok;
-}
-
-const KIND_WORD = { rutina: 'Tu rutina', dieta: 'Tu dieta', calendario: 'Tu agenda semanal' } as const;
-
-/** Marca la actualización en el perfil de cada alumna y le avisa por WhatsApp. */
-export async function notifyUpdate(studentIds: string[], kind: keyof typeof KIND_WORD) {
-  if (!studentIds.length) return 0;
-  const db = createServiceClient();
-  const now = new Date().toISOString();
-  await db.from('profiles').update({ [`updated_${kind}`]: now }).in('id', studentIds);
-  const { data } = await db.from('profiles').select('id, phone, full_name').in('id', studentIds);
-  let sent = 0;
-  for (const s of data || []) if (await sendWhatsApp(s, 'actualizacion', [firstName(s.full_name), KIND_WORD[kind], site()])) sent++;
-  return sent;
-}
-
-export async function sendWelcome(s: Pick<Profile, 'id' | 'phone' | 'full_name' | 'username'>) {
-  return sendWhatsApp(s, 'bienvenida', [firstName(s.full_name), s.username, site()]);
-}
-
-export async function sendPaymentReceipt(s: Pick<Profile, 'id' | 'phone' | 'full_name'>, amount: number, nextDue: string) {
-  return sendWhatsApp(s, 'pago', [firstName(s.full_name), money(amount), fmtDateLong(nextDue)]);
-}
-
-export async function loadHolidays() {
-  const db = createServiceClient();
-  const { data } = await db.from('holidays').select('day');
-  return new Set((data || []).map((h: any) => h.day as string));
-}
-
-/** Recordatorio de cuota: 2 días hábiles antes del vencimiento. Lo corre la tarea diaria. */
-export async function runReminders() {
-  const db = createServiceClient();
-  const holidays = await loadHolidays();
-  const today = todayAR();
-  const { data: students } = await db.from('profiles').select('*').eq('role', 'alumna').eq('active', true).not('next_due', 'is', null);
-  let sent = 0;
-  for (const s of (students || []) as Profile[]) {
-    const r = reminderDate(s.next_due!, holidays);
-    if (today >= r && today <= s.next_due! && s.reminder_sent_for !== s.next_due) {
-      const ok = await sendWhatsApp(s, 'recordatorio', [firstName(s.full_name), money(s.fee), fmtDateLong(s.next_due!)]);
-      if (ok) { await db.from('profiles').update({ reminder_sent_for: s.next_due }).eq('id', s.id); sent++; }
-    }
-  }
-  return sent;
+  await db.from('messages').insert({
+    student_id: student.id, type: kind, body, channel: 'whatsapp',
+    status: r.ok ? (r.simulated ? 'simulado' : 'sent') : 'error',
+    wa_message_id: r.ok ? r.id : null,
+    error: r.ok ? null : r.error,
+  });
+  return r.ok && !r.simulated;
 }

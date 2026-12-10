@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
+import WaButtons from '@/components/WaButtons';
+import type { WaNotice } from '@/lib/textos';
 import { DAYS } from '@/lib/dates';
 import type { Routine } from '@/lib/types';
 import { saveRoutine } from '@/app/admin/actions';
@@ -11,7 +13,7 @@ export default function RoutineEditor({ students, routines, exerciseNames = [] }
   const [draft, setDraft] = useState<Routine>(() => structuredClone(routines[students[0]?.id] || { days: [] }));
   const [dayIdx, setDayIdx] = useState(0);
   const [applyTo, setApplyTo] = useState<string[]>([]);
-  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; message: string; notices?: WaNotice[] } | null>(null);
   const [pending, start] = useTransition();
 
   useEffect(() => { setDraft(structuredClone(routines[sid] || { days: [] })); setDayIdx(0); setApplyTo([]); }, [sid, routines]);
@@ -29,6 +31,7 @@ export default function RoutineEditor({ students, routines, exerciseNames = [] }
   return (
     <section className="panel">
       {msg && <p className={`flash ${msg.ok ? '' : 'error'}`} role="status">{msg.message}</p>}
+      {msg?.notices && <WaButtons notices={msg.notices} />}
       <div className="panel-head">
         <label className="field" style={{ maxWidth: 280 }}><span>Alumna</span>
           <select className="input" value={sid} onChange={(e) => { setSid(e.target.value); setMsg(null); }}>
@@ -84,7 +87,7 @@ export default function RoutineEditor({ students, routines, exerciseNames = [] }
             onChange={(e) => setApplyTo((a) => e.target.checked ? [...a, s.id] : a.filter((x) => x !== s.id))} /> {s.full_name}</label>))}
       </div></div>
       <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap' }}>
-        <button className="btn primary" disabled={pending} onClick={save}>{pending ? 'Guardando…' : 'Guardar y avisar por WhatsApp'}</button>
+        <button className="btn primary" disabled={pending} onClick={save}>{pending ? 'Guardando…' : 'Guardar y avisar'}</button>
         <button className="btn ghost" onClick={() => { setDraft(structuredClone(routines[sid] || { days: [] })); setMsg(null); }}>Descartar cambios</button>
       </div>
     </section>

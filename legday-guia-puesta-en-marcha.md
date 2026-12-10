@@ -15,8 +15,7 @@ Web para la entrenadora y sus alumnas: acceso con usuario y contraseña, calenda
 ## Puesta en marcha (una sola vez)
 
 ### 1. Comprar el dominio
-1. Entrar a **nic.ar** con Mi Argentina (necesita CUIT/CUIL y clave fiscal) y registrar, por ejemplo, `legday.com.ar`. El registro se renueva cada año.
-2. Si preferís un `.com`, cualquier registrador sirve (Namecheap, Porkbun, Cloudflare).
+1. El dominio es **legdays.app**, comprado en Vercel (se renueva cada año desde Vercel → *Domains*).
 
 ### 2. Crear la base de datos (Supabase)
 1. Crear cuenta en **supabase.com** → *New project* (región São Paulo, la más cercana).
@@ -54,10 +53,10 @@ Web para la entrenadora y sus alumnas: acceso con usuario y contraseña, calenda
 5. El plan gratuito de Vercel es para uso personal; para un negocio corresponde el plan Pro.
 
 ### 5. Conectar el dominio
-1. En Vercel → el proyecto → *Settings → Domains* → agregar `legday.com.ar` y `www.legday.com.ar`.
-2. Vercel muestra qué registros DNS cargar. En nic.ar → *Delegaciones*, delegá el dominio a los servidores DNS de Vercel (`ns1.vercel-dns.com` y `ns2.vercel-dns.com`).
-3. En unas horas el sitio abre en `https://legday.com.ar` con certificado seguro.
-4. Actualizá `NEXT_PUBLIC_SITE_URL` y `STUDENT_EMAIL_DOMAIN` si usaste otro dominio.
+1. En Vercel → el proyecto → *Settings → Domains* → agregar `legdays.app` y `www.legdays.app`.
+2. Como el dominio se compró en Vercel, los DNS ya están en Vercel y no hay que delegar nada.
+3. En unas horas el sitio abre en `https://www.legdays.app` con certificado seguro.
+4. `NEXT_PUBLIC_SITE_URL` tiene que ser `https://www.legdays.app`. `STUDENT_EMAIL_DOMAIN` no se cambia (es un nombre interno).
 
 ## Animaciones de los ejercicios
 Se suben desde *Panel → Ejercicios → Editar → Animación* y quedan guardadas en Supabase Storage (carpeta `ejercicios`).

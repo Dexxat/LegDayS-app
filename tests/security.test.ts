@@ -18,8 +18,8 @@ vi.mock('@/lib/supabase/server', () => ({
   createServiceClient: () => { state.serviceCalls++; throw new Error('Se usó la clave de servicio sin permiso'); },
   createClient: () => { throw new Error('no debería llegar a la base'); },
 }));
-vi.mock('@/lib/whatsapp', () => ({
-  notifyUpdate: vi.fn(), runReminders: vi.fn(async () => 0), sendPaymentReceipt: vi.fn(), sendWelcome: vi.fn(), loadHolidays: vi.fn(),
+vi.mock('@/lib/avisos', () => ({
+  notifyUpdate: vi.fn(), runReminders: vi.fn(async () => 0), sendPaymentReceipt: vi.fn(), sendWelcome: vi.fn(), loadHolidays: vi.fn(), summaryNote: vi.fn(() => ''),
 }));
 
 const fd = () => { const f = new FormData(); f.set('id', '00000000-0000-0000-0000-000000000000'); f.set('username', 'hacker'); f.set('pass', 'x'.repeat(10)); return f; };
@@ -30,6 +30,7 @@ const ARGS: Record<string, unknown[]> = {
   saveExercise: [{ name: 'x', zone: 'Core', muscles: '', equipment: '', level: '', steps: ['a'], mistakes: [], media_path: null, media_type: null }],
   deleteExercise: ['00000000-0000-0000-0000-000000000000'],
   sendRemindersNow: [],
+  logWhatsAppOpened: ['00000000-0000-0000-0000-000000000000', 'recordatorio', 'hola'],
 };
 
 describe('acciones del panel de la entrenadora', async () => {

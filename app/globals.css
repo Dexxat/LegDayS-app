@@ -220,3 +220,10 @@ a.btn{text-decoration:none}
 .media-prev{width:140px;aspect-ratio:1/1;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center}
 .media-prev canvas,.media-prev video,.media-prev img{width:100%;height:100%;object-fit:contain}
 .link-btn{border:0;background:transparent;color:var(--accent);font-weight:600;cursor:pointer;padding:0;font-size:.82rem;text-decoration:underline;text-underline-offset:2px}
+
+/* Botón y recuadro "Avisar por WhatsApp" */
+.btn.wa{background:#1FA855;border-color:#1FA855;color:#fff}
+.btn.wa:hover{filter:brightness(1.07)}
+.wa-box{border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.6rem;margin:.6rem 0}
+.wa-box-h{display:flex;justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:baseline}
+.wa-preview{font-size:.85rem;background:var(--ok-soft);color:var(--ink);border-radius:8px;padding:.5rem .75rem;margin:0}

@@ -23,7 +23,7 @@ export function createServiceClient() {
 }
 
 export type Profile = {
-  id: string; role: 'admin' | 'alumna'; full_name: string; username: string; phone: string | null; plan: string | null;
+  id: string; role: 'admin' | 'alumna'; full_name: string; username: string; phone: string | null; email: string | null; plan: string | null;
   fee: number; next_due: string | null; active: boolean; reminder_sent_for: string | null;
   updated_rutina: string | null; updated_dieta: string | null; updated_calendario: string | null;
 };

@@ -4,7 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { createServiceClient, requireAdmin } from '@/lib/supabase/server';
 import { usernameToEmail } from '@/lib/auth';
 import { addMonth, fmtDateLong, monthKey } from '@/lib/dates';
-import { notifyUpdate, runReminders, sendPaymentReceipt, sendWelcome } from '@/lib/whatsapp';
+import { notifyUpdate, runReminders, sendPaymentReceipt, sendWelcome, summaryNote } from '@/lib/avisos';
+import { isValidEmail } from '@/lib/email';
+import { TEXTS, type AvisoKind } from '@/lib/textos';
 import type { Diet, Routine } from '@/lib/types';
 
 const back = (path: string, msg: string, kind: 'ok' | 'error' = 'ok') =>
@@ -22,12 +24,15 @@ export async function saveStudent(formData: FormData) {
     full_name: String(formData.get('full_name') || '').trim(),
     username,
     phone: String(formData.get('phone') || '').trim(),
+    email: String(formData.get('email') || '').trim().toLowerCase() || null,
     plan: String(formData.get('plan') || '').trim(),
     fee: Number(formData.get('fee') || 0),
     next_due: String(formData.get('next_due') || '') || null,
     active: formData.get('active') === 'on',
   };
   if (!/^[a-z0-9._-]{3,30}$/.test(username)) back('/admin/alumnas', 'El usuario debe tener de 3 a 30 letras o números, sin espacios.', 'error');
+
+  if (fields.email && !isValidEmail(fields.email)) back(id ? `/admin/alumnas?editar=${id}` : '/admin/alumnas?nueva=1', 'El mail no parece válido. Revisalo (ejemplo: nombre@gmail.com).', 'error');
 
   if (pass && pass.length < 6) back(id ? `/admin/alumnas?editar=${id}` : '/admin/alumnas', 'La contraseña tiene que tener al menos 6 caracteres.', 'error');
 
@@ -60,9 +65,11 @@ export async function saveStudent(formData: FormData) {
   if (error) { await db.auth.admin.deleteUser(newId); back('/admin/alumnas', 'No se pudo crear la alumna: ' + error.message, 'error'); }
   await db.from('routines').insert({ student_id: newId });
   await db.from('diets').insert({ student_id: newId });
-  await sendWelcome({ id: newId, phone: fields.phone, full_name: fields.full_name, username });
+  const w = await sendWelcome({ id: newId, phone: fields.phone, email: fields.email, full_name: fields.full_name, username });
   revalidatePath('/admin', 'layout');
-  back('/admin/alumnas', 'Alumna creada. Le enviamos sus datos de acceso por WhatsApp.');
+  const note = summaryNote({ total: 1, emailed: w.emailed ? 1 : 0, noEmail: w.noEmail ? 1 : 0, failed: w.failed ? 1 : 0 })
+    .replace('con los botones', 'con el botón');
+  back(`/admin/alumnas?bienvenida=${newId}`, `Alumna creada. ${note} Recordá pasarle la contraseña.`);
 }
 
 /* ---------- Calendario ---------- */
@@ -80,9 +87,9 @@ export async function addSlot(formData: FormData) {
   if (error) back('/admin/calendario', 'No se pudo guardar el horario: ' + error.message, 'error');
   if (!forAll) await db.from('slot_students').insert(students.map((s) => ({ slot_id: slot.id, student_id: s })));
   const ids = forAll ? await activeIds() : students;
-  const sent = await notifyUpdate(ids, 'calendario');
+  const r = await notifyUpdate(ids, 'calendario');
   revalidatePath('/admin/calendario');
-  back('/admin/calendario', `Horario agregado. WhatsApp enviado a ${plural(sent)}.`);
+  back(`/admin/calendario?avisar=${forAll ? 'todas' : ids.join(',')}`, `Horario agregado. ${summaryNote(r)}`);
 }
 
 export async function deleteSlot(formData: FormData) {
@@ -91,10 +98,10 @@ export async function deleteSlot(formData: FormData) {
   const id = String(formData.get('id'));
   const { data: slot } = await db.from('slots').select('for_all, slot_students(student_id)').eq('id', id).single();
   await db.from('slots').delete().eq('id', id);
-  const ids = slot?.for_all ? await activeIds() : (slot?.slot_students || []).map((x: any) => x.student_id);
-  const sent = await notifyUpdate(ids, 'calendario');
+  const ids: string[] = slot?.for_all ? await activeIds() : (slot?.slot_students || []).map((x: any) => x.student_id);
+  const r = await notifyUpdate(ids, 'calendario');
   revalidatePath('/admin/calendario');
-  back('/admin/calendario', `Horario quitado. WhatsApp enviado a ${plural(sent)}.`);
+  back(`/admin/calendario?avisar=${slot?.for_all ? 'todas' : ids.join(',')}`, `Horario quitado. ${summaryNote(r)}`);
 }
 
 async function activeIds() {
@@ -110,9 +117,9 @@ export async function saveRoutine(studentIds: string[], routine: Routine) {
   const now = new Date().toISOString();
   const { error } = await db.from('routines').upsert(studentIds.map((id) => ({ student_id: id, data: clean, updated_at: now })));
   if (error) return { ok: false, message: 'No se pudo guardar: ' + error.message };
-  const sent = await notifyUpdate(studentIds, 'rutina');
+  const r = await notifyUpdate(studentIds, 'rutina');
   revalidatePath('/admin/rutinas');
-  return { ok: true, message: `Rutina guardada para ${plural(studentIds.length)}. WhatsApp enviado a ${plural(sent)}.` };
+  return { ok: true, message: `Rutina guardada para ${plural(studentIds.length)}. ${summaryNote(r)}`, notices: r.notices };
 }
 
 export async function saveDiet(studentIds: string[], diet: Diet) {
@@ -122,9 +129,9 @@ export async function saveDiet(studentIds: string[], diet: Diet) {
   const now = new Date().toISOString();
   const { error } = await db.from('diets').upsert(studentIds.map((id) => ({ student_id: id, data: clean, updated_at: now })));
   if (error) return { ok: false, message: 'No se pudo guardar: ' + error.message };
-  const sent = await notifyUpdate(studentIds, 'dieta');
+  const r = await notifyUpdate(studentIds, 'dieta');
   revalidatePath('/admin/dietas');
-  return { ok: true, message: `Dieta guardada para ${plural(studentIds.length)}. WhatsApp enviado a ${plural(sent)}.` };
+  return { ok: true, message: `Dieta guardada para ${plural(studentIds.length)}. ${summaryNote(r)}`, notices: r.notices };
 }
 
 /* ---------- Ganancias ---------- */
@@ -140,9 +147,11 @@ export async function registerPayment(formData: FormData) {
   if (error) back('/admin/ganancias', 'No se pudo registrar el pago: ' + error.message, 'error');
   const nextDue = addMonth(s.next_due || paidOn);
   await db.from('profiles').update({ next_due: nextDue, reminder_sent_for: null }).eq('id', studentId);
-  await sendPaymentReceipt(s, amount, nextDue);
+  const r = await sendPaymentReceipt(s, amount, nextDue);
   revalidatePath('/admin', 'layout');
-  back(`/admin/ganancias?mes=${monthKey(paidOn)}`, `Pago de ${s.full_name.split(' ')[0]} registrado. Próximo vencimiento: ${fmtDateLong(nextDue)}.`);
+  const mail = r.emailed ? 'Le llegó la confirmación por mail.' : r.noEmail ? 'No tiene mail cargado.' : r.failed ? 'El mail de confirmación no salió (mirá Avisos).' : '';
+  back(`/admin/ganancias?mes=${monthKey(paidOn)}&recibo=${studentId}&monto=${amount}`,
+    `Pago de ${s.full_name.split(' ')[0]} registrado. Próximo vencimiento: ${fmtDateLong(nextDue)}. ${mail}`.trim());
 }
 
 export async function deletePayment(formData: FormData) {
@@ -157,7 +166,17 @@ export async function sendRemindersNow() {
   await requireAdmin();
   const n = await runReminders();
   revalidatePath('/admin/avisos');
-  back('/admin/avisos', n ? `Se enviaron ${n} recordatorios.` : 'No hay recordatorios pendientes para hoy.');
+  back('/admin/avisos', process.env.EMAIL_DRY_RUN === 'true' ? 'Modo prueba: los mails quedan en el historial pero no se envían.'
+    : n ? `Se enviaron ${n} ${n === 1 ? 'recordatorio' : 'recordatorios'} por mail.` : 'No hay recordatorios por mail pendientes para hoy.');
+}
+
+/** La entrenadora tocó "Avisar por WhatsApp": se anota en el historial (no se sabe si después tocó Enviar). */
+export async function logWhatsAppOpened(studentId: string, type: AvisoKind, body: string) {
+  await requireAdmin();
+  if (!(type in TEXTS)) return;
+  await createServiceClient().from('messages').insert({
+    student_id: studentId, type, body: String(body).slice(0, 1000), channel: 'whatsapp', status: 'manual',
+  });
 }
 
 /* ---------- Biblioteca de ejercicios ---------- */

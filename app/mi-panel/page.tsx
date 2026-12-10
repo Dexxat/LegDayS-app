@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import Brand from '@/components/Brand';
 import Pill from '@/components/Pill';
 import { createClient, getCurrentProfile } from '@/lib/supabase/server';
-import { loadHolidays } from '@/lib/whatsapp';
+import { loadHolidays } from '@/lib/avisos';
 import { DAYS, cuotaStatus, fmtDate, fmtDateLong, fmtStamp, money, monthKey, monthLabel, parse, reminderDate, todayAR } from '@/lib/dates';
 import { emptyDiet, emptyRoutine, toLibExercise, type Diet, type Routine } from '@/lib/types';
 import ExerciseLibrary from '@/components/ExerciseLibrary';
@@ -118,7 +118,7 @@ export default async function MiPanel({ searchParams }: { searchParams: { ver?: 
                 <div className="row"><span>Monto mensual</span><strong className="num">{money(me.fee)}</strong></div>
                 {me.next_due && <>
                   <div className="row"><span>Próximo vencimiento</span><strong>{fmtDateLong(me.next_due)}</strong></div>
-                  <div className="row"><span>Te avisamos por WhatsApp</span><span>{fmtDateLong(reminderDate(me.next_due, holidays))}</span></div></>}
+                  <div className="row"><span>Te avisamos por mail y WhatsApp</span><span>{fmtDateLong(reminderDate(me.next_due, holidays))}</span></div></>}
               </div></section>
               <section className="panel"><h2>Mis pagos</h2><div className="list">
                 {(pays || []).map((p: any) => (

@@ -46,6 +46,14 @@ console.log('\n2. Descargas y API sin sesión');
   }
 }
 
+{
+  // Webhook de WhatsApp: solo Meta puede cambiar el estado de los mensajes
+  const w = await get(SITE + '/api/whatsapp/webhook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"entry":[]}' });
+  w.status === 401 ? ok('webhook de WhatsApp sin firma → 401') : bad(`webhook de WhatsApp sin firma respondió ${w.status} (debería ser 401)`);
+  const v = await get(SITE + '/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=adivinando&hub.challenge=1');
+  v.status === 403 ? ok('webhook de WhatsApp con token falso → 403') : bad(`webhook de WhatsApp con token falso respondió ${v.status}`);
+}
+
 console.log('\n3. Cabeceras de seguridad');
 {
   const r = await get(SITE + '/login');

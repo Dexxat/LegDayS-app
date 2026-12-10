@@ -1,22 +1,28 @@
 import Flash from '@/components/Flash';
+import WaButtons from '@/components/WaButtons';
+import { updateParams, waNotice } from '@/lib/textos';
 import { createClient, type Profile } from '@/lib/supabase/server';
 import { DAYS, parse, todayAR } from '@/lib/dates';
 import { addSlot, deleteSlot } from '../actions';
 
-export default async function Calendario({ searchParams }: { searchParams: { ok?: string; error?: string } }) {
+export default async function Calendario({ searchParams }: { searchParams: { ok?: string; error?: string; avisar?: string } }) {
   const supabase = createClient();
   const [{ data: slots }, { data: st }] = await Promise.all([
     supabase.from('slots').select('*, slot_students(student_id)').order('start_time'),
-    supabase.from('profiles').select('id, full_name').eq('role', 'alumna').eq('active', true).order('full_name'),
+    supabase.from('profiles').select('id, full_name, phone').eq('role', 'alumna').eq('active', true).order('full_name'),
   ]);
-  const students = (st || []) as Pick<Profile, 'id' | 'full_name'>[];
+  const students = (st || []) as Pick<Profile, 'id' | 'full_name' | 'phone'>[];
+  // Después de un cambio: botones para avisar por WhatsApp a las alumnas afectadas.
+  const avisar = searchParams.avisar === 'todas' ? students.map((s) => s.id) : (searchParams.avisar || '').split(',').filter(Boolean);
+  const notices = searchParams.ok ? students.filter((s) => avisar.includes(s.id)).map((s) => waNotice(s, 'actualizacion', updateParams(s, 'calendario'))) : [];
   const name = (id: string) => students.find((s) => s.id === id)?.full_name.split(' ')[0];
   const wd = parse(todayAR()).getDay();
 
   return (
     <>
-      <div className="page-head"><div><h1>Calendario semanal</h1><p className="muted">Cada cambio se refleja al instante en el perfil de las alumnas y les llega un WhatsApp.</p></div></div>
+      <div className="page-head"><div><h1>Calendario semanal</h1><p className="muted">Cada cambio se refleja al instante en el perfil de las alumnas y les llega un mail. Después podés avisarles por WhatsApp con un toque.</p></div></div>
       <Flash sp={searchParams} />
+      <WaButtons notices={notices} />
       <section className="panel"><div className="week">
         {DAYS.map((d, i) => {
           const list = (slots || []).filter((c: any) => c.day === i + 1);
@@ -49,7 +55,7 @@ export default async function Calendario({ searchParams }: { searchParams: { ok?
           <label className="check"><input type="checkbox" name="for_all" /> Todas</label>
           {students.map((s) => <label className="check" key={s.id}><input type="checkbox" name="students" value={s.id} /> {s.full_name}</label>)}
         </div></div>
-        <div><button className="btn primary" type="submit">Agregar y avisar por WhatsApp</button></div>
+        <div><button className="btn primary" type="submit">Agregar y avisar</button></div>
       </form>
     </>
   );

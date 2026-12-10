@@ -2,11 +2,13 @@ import { redirect } from 'next/navigation';
 import Brand from '@/components/Brand';
 import SideNav from '@/components/SideNav';
 import { createClient, getCurrentProfile } from '@/lib/supabase/server';
-import { loadHolidays } from '@/lib/whatsapp';
+import { loadHolidays } from '@/lib/avisos';
 import { cuotaStatus } from '@/lib/dates';
 import { logout } from '@/app/login/actions';
 
 export const dynamic = 'force-dynamic';
+// Mandar los mails a todas las alumnas puede tardar unos segundos.
+export const maxDuration = 60;
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await getCurrentProfile();
@@ -36,7 +38,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           { href: '/admin/dietas', label: 'Dietas' },
           { href: '/admin/ejercicios', label: 'Ejercicios' },
           { href: '/admin/ganancias', label: 'Ganancias' },
-          { href: '/admin/avisos', label: 'Avisos WhatsApp', badge: attention },
+          { href: '/admin/avisos', label: 'Avisos', badge: attention },
           { href: '/admin/cuenta', label: 'Mi cuenta' },
         ]} />
         <main className="main">{children}</main>

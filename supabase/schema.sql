@@ -10,6 +10,7 @@ create table if not exists public.profiles (
   full_name text not null,
   username text unique not null,
   phone text,
+  email text,                          -- mail real de la alumna, para los avisos (no es el de acceso)
   plan text,
   fee integer not null default 0,
   next_due date,
@@ -60,17 +61,21 @@ create table if not exists public.payments (
 );
 create index if not exists payments_paid_on_idx on public.payments (paid_on);
 
--- Historial de WhatsApp
+-- Historial de avisos (mail y WhatsApp)
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
   student_id uuid references public.profiles on delete set null,
   type text not null,
   body text not null,
+  channel text not null default 'whatsapp', -- 'email' o 'whatsapp'
   status text not null default 'sent',
   wa_message_id text,
   error text,
+  status_at timestamptz,              -- cuándo Meta informó el último estado (entregado, leído, falló)
   created_at timestamptz not null default now()
 );
+create index if not exists messages_wa_message_id_idx on public.messages (wa_message_id);
+create index if not exists messages_student_type_idx on public.messages (student_id, type, created_at desc);
 
 -- Feriados (no cuentan como días hábiles para el recordatorio de cuota)
 create table if not exists public.holidays (
