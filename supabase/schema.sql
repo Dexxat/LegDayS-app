@@ -148,9 +148,11 @@ create table if not exists public.exercises (
   mistakes jsonb not null default '[]',
   media_path text,
   media_type text check (media_type in ('video','image')),
+  anim text, -- figura animada: clave de lib/figuras.ts, 'ninguna', o null = automática según el nombre
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.exercises add column if not exists anim text;
 create unique index if not exists exercises_name_key on public.exercises (lower(name));
 alter table public.exercises enable row level security;
 drop policy if exists "ejercicios lectura" on public.exercises;

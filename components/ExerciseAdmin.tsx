@@ -5,6 +5,7 @@ import { LEVELS, ZONES, type LibExercise } from '@/lib/types';
 import { createBrowserSupabase } from '@/lib/supabase/client';
 import { deleteExercise, getExerciseUploadUrl, saveExercise } from '@/app/admin/actions';
 import { ExerciseMedia, ExerciseModal } from './ExerciseLibrary';
+import { FIGURAS, FIGURA_KEYS, SIN_FIGURA, guessFigura, resolveFigura } from '@/lib/figuras';
 import Pill from './Pill';
 
 type Media = { path: string | null; type: 'video' | 'image' | null; url: string | null };
@@ -12,6 +13,9 @@ type Media = { path: string | null; type: 'video' | 'image' | null; url: string 
 function ExerciseForm({ ex, onDone }: { ex?: LibExercise; onDone: (msg: { ok: boolean; message: string }) => void }) {
   const [media, setMedia] = useState<Media>({ path: ex?.media_path ?? null, type: ex?.media_type ?? null, url: ex?.media_url ?? null });
   const [file, setFile] = useState<File | null>(null);
+  const [name, setName] = useState(ex?.name ?? '');
+  const [anim, setAnim] = useState<string>(ex?.anim ?? '');
+  const auto = guessFigura(name);
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
 
@@ -37,7 +41,7 @@ function ExerciseForm({ ex, onDone }: { ex?: LibExercise; onDone: (msg: { ok: bo
     const r = await saveExercise({
       id: ex?.id, name: String(fd.get('name')), zone: String(fd.get('zone')), muscles: String(fd.get('muscles')),
       equipment: String(fd.get('equipment')), level: String(fd.get('level')), steps: lines('steps'), mistakes: lines('mistakes'),
-      media_path: path, media_type: path ? type : null,
+      media_path: path, media_type: path ? type : null, anim: anim || null,
     });
     if (!r.ok) { setErr(r.message); return; }
     onDone(r);
@@ -48,7 +52,7 @@ function ExerciseForm({ ex, onDone }: { ex?: LibExercise; onDone: (msg: { ok: bo
       <div className="panel-head"><h3>{ex ? `Editar ${ex.name}` : 'Nuevo ejercicio'}</h3><button type="button" className="btn ghost sm" onClick={() => onDone({ ok: true, message: '' })}>Cancelar</button></div>
       {err && <p className="flash error" role="alert">{err}</p>}
       <div className="grid-form">
-        <label className="field"><span>Nombre del ejercicio</span><input className="input" name="name" defaultValue={ex?.name} required /></label>
+        <label className="field"><span>Nombre del ejercicio</span><input className="input" name="name" value={name} onChange={(e) => setName(e.target.value)} required /></label>
         <label className="field"><span>Zona que trabaja</span><select className="input" name="zone" defaultValue={ex?.zone ?? ZONES[0]}>{ZONES.map((z) => <option key={z}>{z}</option>)}</select></label>
         <label className="field"><span>Músculos</span><input className="input" name="muscles" defaultValue={ex?.muscles} placeholder="Glúteo mayor, femorales" /></label>
         <label className="field"><span>Equipo</span><input className="input" name="equipment" defaultValue={ex?.equipment} placeholder="Barra, banco" /></label>
@@ -60,11 +64,18 @@ function ExerciseForm({ ex, onDone }: { ex?: LibExercise; onDone: (msg: { ok: bo
       </div>
       <div className="field"><span>Animación</span>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="media-prev"><ExerciseMedia ex={{ name: ex?.name || 'ejercicio', media_type: media.type, media_url: media.url }} thumb /></div>
+          <div className="media-prev"><ExerciseMedia key={anim + name} ex={{ name: name || 'ejercicio', media_type: media.type, media_url: media.url, anim: anim || null }} thumb /></div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', minWidth: 0 }}>
             <input type="file" accept="video/mp4,video/webm,image/gif,image/webp,image/png" aria-label="Subir animación" onChange={(e) => pick(e.target.files?.[0])} />
-            <span className="muted" style={{ fontSize: '.8rem' }}>MP4, WebM, GIF o WebP, hasta 50 MB. Ideal: cuadrada, de 3 a 6 segundos, en loop y sin sonido.</span>
+            <span className="muted" style={{ fontSize: '.8rem' }}>Opcional: si subís un video propio (MP4, WebM, GIF o WebP, hasta 50 MB), reemplaza a la figura. Ideal: cuadrado, de 3 a 6 segundos, en loop y sin sonido.</span>
             {media.url && <div><button type="button" className="btn ghost sm" onClick={() => { setFile(null); setMedia({ path: null, type: null, url: null }); }}>Quitar animación</button></div>}
+            <label className="field" style={{ maxWidth: 320 }}><span>Figura animada {media.url ? '(se usa si quitás el archivo)' : ''}</span>
+              <select className="input" value={anim} onChange={(e) => setAnim(e.target.value)}>
+                <option value="">Automática{auto ? ` (${FIGURAS[auto].label})` : ' (no hay figura para este nombre)'}</option>
+                {FIGURA_KEYS.map((k) => <option key={k} value={k}>{FIGURAS[k].label}</option>)}
+                <option value={SIN_FIGURA}>Sin figura</option>
+              </select>
+            </label>
           </div>
         </div>
       </div>
@@ -98,7 +109,7 @@ export default function ExerciseAdmin({ exercises }: { exercises: LibExercise[] 
           {exercises.map((e) => (
             <tr key={e.id}>
               <td><strong>{e.name}</strong></td><td>{e.zone}</td><td className="muted">{e.equipment}</td>
-              <td>{e.media_url ? <Pill k="ok">Subida</Pill> : <Pill k="warn">Pendiente</Pill>}</td>
+              <td>{e.media_url ? <Pill k="ok">Video propio</Pill> : resolveFigura(e.anim, e.name) ? <span className="muted" style={{ fontSize: '.85rem' }}>Figura: {FIGURAS[resolveFigura(e.anim, e.name)!].label}</span> : <Pill k="warn">Pendiente</Pill>}</td>
               <td className="r" style={{ whiteSpace: 'nowrap' }}>
                 <button className="btn sm" onClick={() => setView(e.id)}>Ver</button>{' '}
                 <button className="btn sm" onClick={() => { setMode(e.id); setMsg(null); }}>Editar</button>{' '}
