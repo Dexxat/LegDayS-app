@@ -1,9 +1,48 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LibExercise } from '@/lib/types';
+import { FIGURAS, figuraSvg, resolveFigura } from '@/lib/figuras';
 
-export function ExerciseMedia({ ex, thumb }: { ex: Pick<LibExercise, 'name' | 'media_type' | 'media_url'>; thumb?: boolean }) {
-  if (!ex.media_url) return <p className="pending">Animación pendiente</p>;
+const reduceMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Figura animada dibujada en SVG (lib/figuras.ts).
+ * En la miniatura se ve quieta en la posición clave y se mueve al pasar el mouse por la tarjeta.
+ * En la ficha se mueve en loop, con botón para pausar. Si la alumna pidió "reducir movimiento" en su equipo, arranca pausada.
+ */
+export function ExerciseFigure({ figKey, name, thumb }: { figKey: string; name: string; thumb?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [playing, setPlaying] = useState(!thumb);
+  useEffect(() => { if (!thumb && reduceMotion()) setPlaying(false); }, [thumb]);
+  useEffect(() => {
+    if (!thumb || !ref.current) return;
+    const card = ref.current.closest('.ex-card') || ref.current;
+    const on = () => { if (!reduceMotion()) setPlaying(true); };
+    const off = () => setPlaying(false);
+    card.addEventListener('mouseenter', on); card.addEventListener('mouseleave', off);
+    card.addEventListener('focus', on); card.addEventListener('blur', off);
+    return () => { card.removeEventListener('mouseenter', on); card.removeEventListener('mouseleave', off); card.removeEventListener('focus', on); card.removeEventListener('blur', off); };
+  }, [thumb]);
+  const svg = useMemo(() => figuraSvg(figKey, { animated: playing, title: name }) || '', [figKey, playing, name]);
+  if (thumb) return <div ref={ref} className="fig-wrap" dangerouslySetInnerHTML={{ __html: svg }} />;
+  return (
+    <div className="fig-full">
+      <div ref={ref} className="fig-wrap" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="fig-bar">
+        <span className="fig-key"><i aria-hidden="true" /> Zona que trabaja</span>
+        <button type="button" className="btn sm" onClick={() => setPlaying((p) => !p)}>{playing ? 'Pausar' : 'Reproducir'}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Animación del ejercicio: el archivo que subió la entrenadora o, si no hay, la figura animada. */
+export function ExerciseMedia({ ex, thumb }: { ex: Pick<LibExercise, 'name' | 'media_type' | 'media_url' | 'anim'>; thumb?: boolean }) {
+  if (!ex.media_url) {
+    const fig = resolveFigura(ex.anim, ex.name);
+    if (fig && FIGURAS[fig]) return <ExerciseFigure key={fig} figKey={fig} name={ex.name} thumb={thumb} />;
+    return <p className="pending">Animación pendiente</p>;
+  }
   if (ex.media_type === 'video')
     return <video src={ex.media_url} autoPlay loop muted playsInline preload={thumb ? 'metadata' : 'auto'} controls={!thumb} aria-label={`Animación de ${ex.name}`} />;
   // eslint-disable-next-line @next/next/no-img-element
