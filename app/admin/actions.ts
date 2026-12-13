@@ -8,6 +8,7 @@ import { notifyUpdate, runReminders, sendPaymentReceipt, sendWelcome, summaryNot
 import { isValidEmail } from '@/lib/email';
 import { TEXTS, type AvisoKind } from '@/lib/textos';
 import type { Diet, Routine } from '@/lib/types';
+import { FIGURAS, SIN_FIGURA } from '@/lib/figuras';
 
 const back = (path: string, msg: string, kind: 'ok' | 'error' = 'ok') =>
   redirect(`${path}${path.includes('?') ? '&' : '?'}${kind}=${encodeURIComponent(msg)}`);
@@ -196,7 +197,10 @@ export async function getExerciseUploadUrl(contentType: string) {
 export type ExerciseInput = {
   id?: string; name: string; zone: string; muscles: string; equipment: string; level: string;
   steps: string[]; mistakes: string[]; media_path: string | null; media_type: 'video' | 'image' | null;
+  anim?: string | null;
 };
+
+const FALTA_COLUMNA = ' La figura elegida no se guardó: falta ejecutar supabase/figuras.sql en Supabase. Mientras tanto se usa la figura automática.';
 
 export async function saveExercise(input: ExerciseInput) {
   await requireAdmin();
@@ -207,10 +211,16 @@ export async function saveExercise(input: ExerciseInput) {
     media_path: input.media_path, media_type: input.media_type, updated_at: new Date().toISOString(),
   };
   if (!row.name || !row.steps.length) return { ok: false, message: 'Completá el nombre y al menos un paso de la técnica.' };
+  const anim = input.anim && (input.anim === SIN_FIGURA || FIGURAS[input.anim]) ? input.anim : null;
+  // Si la base todavía no tiene la columna "anim" (falta correr supabase/figuras.sql), se guarda igual sin la figura elegida.
+  const withAnim = { ...row, anim };
+  const missingAnim = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42703' || e.code === 'PGRST204') && /anim/.test(e.message || '');
+  let animNote = '';
 
   if (input.id) {
     const { data: prev } = await db.from('exercises').select('name, media_path').eq('id', input.id).single();
-    const { error } = await db.from('exercises').update(row).eq('id', input.id);
+    let { error } = await db.from('exercises').update(withAnim).eq('id', input.id);
+    if (missingAnim(error)) { ({ error } = await db.from('exercises').update(row).eq('id', input.id)); animNote = FALTA_COLUMNA; }
     if (error) return { ok: false, message: error.code === '23505' ? 'Ya hay un ejercicio con ese nombre.' : 'No se pudo guardar: ' + error.message };
     if (prev?.media_path && prev.media_path !== row.media_path) await db.storage.from('ejercicios').remove([prev.media_path]);
     // Si cambió el nombre, se actualiza en las rutinas para no perder el vínculo con la ficha
@@ -224,12 +234,13 @@ export async function saveExercise(input: ExerciseInput) {
       }
     }
   } else {
-    const { error } = await db.from('exercises').insert(row);
+    let { error } = await db.from('exercises').insert(withAnim);
+    if (missingAnim(error)) { ({ error } = await db.from('exercises').insert(row)); animNote = FALTA_COLUMNA; }
     if (error) return { ok: false, message: error.code === '23505' ? 'Ya hay un ejercicio con ese nombre.' : 'No se pudo guardar: ' + error.message };
   }
   revalidatePath('/admin/ejercicios');
   revalidatePath('/mi-panel');
-  return { ok: true, message: input.id ? 'Ejercicio actualizado.' : 'Ejercicio agregado a la biblioteca.' };
+  return { ok: true, message: (input.id ? 'Ejercicio actualizado.' : 'Ejercicio agregado a la biblioteca.') + animNote };
 }
 
 export async function deleteExercise(id: string) {

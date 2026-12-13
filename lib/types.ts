@@ -14,6 +14,8 @@ export const LEVELS = ['Principiante', 'Intermedio', 'Avanzado'];
 export type LibExercise = {
   id: string; name: string; zone: string; muscles: string; equipment: string; level: string;
   steps: string[]; mistakes: string[]; media_path: string | null; media_type: 'video' | 'image' | null; media_url: string | null;
+  /** Figura animada elegida (clave de lib/figuras.ts), 'ninguna', o null = automática según el nombre. */
+  anim: string | null;
 };
 
 export function mediaUrl(path: string | null) {
@@ -25,5 +27,6 @@ export function toLibExercise(r: any): LibExercise {
   return {
     id: r.id, name: r.name, zone: r.zone, muscles: r.muscles || '', equipment: r.equipment || '', level: r.level || '',
     steps: r.steps || [], mistakes: r.mistakes || [], media_path: r.media_path, media_type: r.media_type, media_url: mediaUrl(r.media_path),
+    anim: r.anim ?? null,
   };
 }
