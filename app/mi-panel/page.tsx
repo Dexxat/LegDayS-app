@@ -8,13 +8,15 @@ import { DAYS, cuotaStatus, fmtDate, fmtDateLong, fmtStamp, money, monthKey, mon
 import { emptyDiet, emptyRoutine, toLibExercise, type Diet, type Routine } from '@/lib/types';
 import ExerciseLibrary from '@/components/ExerciseLibrary';
 import PasswordForm from '@/components/PasswordForm';
+import ProgressView from '@/components/ProgressView';
+import { exKey, fmtKg, lastByExercise, type WeightLog } from '@/lib/pesos';
 import { logout } from '@/app/login/actions';
 
 export const dynamic = 'force-dynamic';
-const TABS = [['semana', 'Mi semana'], ['rutina', 'Rutina'], ['dieta', 'Dieta'], ['ejercicios', 'Ejercicios'], ['cuota', 'Mi cuota'], ['cuenta', 'Mi cuenta']] as const;
+const TABS = [['semana', 'Mi semana'], ['rutina', 'Rutina'], ['dieta', 'Dieta'], ['progreso', 'Mis pesos'], ['ejercicios', 'Ejercicios'], ['cuota', 'Mi cuota'], ['cuenta', 'Mi cuenta']] as const;
 const isNew = (ts: string | null) => !!ts && Date.now() - new Date(ts).getTime() < 3 * 864e5;
 
-export default async function MiPanel({ searchParams }: { searchParams: { ver?: string; ej?: string; ok?: string; error?: string } }) {
+export default async function MiPanel({ searchParams }: { searchParams: { ver?: string; ej?: string; periodo?: string; ok?: string; error?: string } }) {
   const me = await getCurrentProfile();
   if (!me) redirect('/login');
   if (me.role === 'admin') redirect('/admin');
@@ -22,12 +24,13 @@ export default async function MiPanel({ searchParams }: { searchParams: { ver?: 
   const ver = TABS.some(([k]) => k === searchParams.ver) ? searchParams.ver! : 'semana';
 
   const supabase = createClient();
-  const [{ data: r }, { data: d }, { data: slots }, { data: pays }, { data: exRows }, holidays] = await Promise.all([
+  const [{ data: r }, { data: d }, { data: slots }, { data: pays }, { data: exRows }, { data: wRows }, holidays] = await Promise.all([
     supabase.from('routines').select('data').eq('student_id', me.id).maybeSingle(),
     supabase.from('diets').select('data').eq('student_id', me.id).maybeSingle(),
     supabase.from('slots').select('*').order('start_time'),
     supabase.from('payments').select('*').eq('student_id', me.id).order('paid_on', { ascending: false }),
     supabase.from('exercises').select('*').order('name'),
+    supabase.from('weight_logs').select('*').eq('student_id', me.id).order('logged_on'),
     loadHolidays(),
   ]);
   const routine: Routine = r?.data || emptyRoutine();
@@ -35,6 +38,8 @@ export default async function MiPanel({ searchParams }: { searchParams: { ver?: 
   const st = cuotaStatus(me.next_due, holidays);
   const library = (exRows || []).map(toLibExercise);
   const libId = (name: string) => library.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase())?.id;
+  const logs = (wRows || []) as WeightLog[];
+  const lastW = lastByExercise(logs);
   const wd = parse(todayAR()).getDay();
   const badge = { semana: me.updated_calendario, rutina: me.updated_rutina, dieta: me.updated_dieta } as Record<string, string | null>;
 
@@ -83,7 +88,11 @@ export default async function MiPanel({ searchParams }: { searchParams: { ver?: 
                 {day.exercises.map((e, i) => (
                   <div className="ex" key={i}><span className="n">{e.name}</span><span className="sr">{e.sets} × {e.reps}</span>
                     {(e.rest || e.notes) && <span className="nt">{e.rest ? `Descanso ${e.rest}` : ''}{e.rest && e.notes ? ' · ' : ''}{e.notes}</span>}
-                    {libId(e.name) && <span className="nt"><Link className="link-btn" href={`/mi-panel?ver=ejercicios&ej=${libId(e.name)}`}>Ver técnica y animación</Link></span>}</div>))}
+                    {libId(e.name) && <span className="nt"><Link className="link-btn" href={`/mi-panel?ver=ejercicios&ej=${libId(e.name)}`}>Ver técnica y animación</Link></span>}
+                    {e.name.trim() && <span className="w">{lastW.get(exKey(e.name))
+                      ? <span>Último peso: <strong className="num">{fmtKg(Number(lastW.get(exKey(e.name))!.weight))}</strong></span>
+                      : <span className="muted">Sin peso cargado</span>}
+                      <Link className="link-btn" href={`/mi-panel?ver=progreso&ej=${encodeURIComponent(exKey(e.name))}`}>Cargar peso y ver evolución</Link></span>}</div>))}
               </article>))}</div> : <p className="empty">Tu entrenadora todavía no cargó la rutina.</p>}
           </>)}
 
@@ -102,6 +111,11 @@ export default async function MiPanel({ searchParams }: { searchParams: { ver?: 
                 {!diet.meals.length && <p className="empty">Tu entrenadora todavía no cargó la dieta.</p>}</div>
               {diet.notes && <p className="demo-note">{diet.notes}</p>}
             </section>)}
+
+          {ver === 'progreso' && (<>
+            <div className="panel-head"><div><h2>Mis pesos</h2><p className="muted" style={{ marginTop: '.2rem' }}>Anotá cuánto levantás en cada ejercicio y mirá cómo vas progresando. Tu entrenadora también lo ve.</p></div></div>
+            <ProgressView studentId={me.id} routine={routine} logs={logs} libraryNames={library.map((x) => x.name)} base="/mi-panel?ver=progreso" sp={searchParams} />
+          </>)}
 
           {ver === 'ejercicios' && (
             <section className="panel">
