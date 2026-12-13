@@ -5,7 +5,7 @@ import { loadHolidays } from '@/lib/avisos';
 import { DAYS, cuotaStatus, fmtDateLong, money, monthKey, MONTHS_L, monthLabel, todayAR, parse } from '@/lib/dates';
 
 export default async function Resumen() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const today = todayAR(), mk = monthKey(today);
   const wd = parse(today).getDay(); // 0 domingo
   const [{ data: students }, { data: pays }, { data: slots }, { data: msgs }, holidays] = await Promise.all([

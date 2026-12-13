@@ -15,7 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!me) redirect('/login');
   if (me.role !== 'admin') redirect('/mi-panel');
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: st }, holidays] = await Promise.all([
     supabase.from('profiles').select('next_due').eq('role', 'alumna').eq('active', true),
     loadHolidays(),

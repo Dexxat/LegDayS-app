@@ -10,7 +10,7 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  experimental: { serverComponentsExternalPackages: ['jspdf'] },
+  serverExternalPackages: ['jspdf'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

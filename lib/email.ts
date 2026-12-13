@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { siteUrl } from '@/lib/textos';
 
 /**
@@ -35,7 +35,7 @@ export function emailHtml(text: string) {
 </table></td></tr></table></body></html>`;
 }
 
-let transport: nodemailer.Transporter | null = null;
+let transport: Transporter | null = null;
 const gmail = () => (transport ??= nodemailer.createTransport({
   service: 'gmail',
   auth: { user: process.env.GMAIL_USER, pass: (process.env.GMAIL_APP_PASSWORD || '').replace(/\s/g, '') },

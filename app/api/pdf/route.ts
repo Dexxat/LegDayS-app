@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   if (me.role === 'alumna' && !me.active) return NextResponse.redirect(new URL('/salir?motivo=pausada', req.url));
   const tipo = req.nextUrl.searchParams.get('tipo') as PdfKind;
   const kind: PdfKind = ['rutina', 'dieta', 'ambos'].includes(tipo) ? tipo : 'ambos';
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: r }, { data: d }] = await Promise.all([
     supabase.from('routines').select('data').eq('student_id', me.id).maybeSingle(),
     supabase.from('diets').select('data').eq('student_id', me.id).maybeSingle(),

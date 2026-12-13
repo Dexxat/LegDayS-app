@@ -1,7 +1,8 @@
 import PasswordForm from '@/components/PasswordForm';
 import { getCurrentProfile } from '@/lib/supabase/server';
 
-export default async function Cuenta({ searchParams }: { searchParams: { ok?: string; error?: string } }) {
+export default async function Cuenta({ searchParams: sp }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const searchParams = await sp;
   const me = await getCurrentProfile();
   return (
     <>

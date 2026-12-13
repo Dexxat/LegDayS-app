@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { usernameToEmail } from '@/lib/auth';
 
 export async function login(formData: FormData) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     email: usernameToEmail(String(formData.get('user') || '')),
     password: String(formData.get('pass') || ''),
@@ -17,6 +17,6 @@ export async function login(formData: FormData) {
 }
 
 export async function logout() {
-  await createClient().auth.signOut();
+  await (await createClient()).auth.signOut();
   redirect('/login');
 }

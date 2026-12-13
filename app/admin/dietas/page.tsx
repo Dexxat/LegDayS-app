@@ -4,7 +4,7 @@ import { fmtStamp } from '@/lib/dates';
 import type { Diet } from '@/lib/types';
 
 export default async function Dietas() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: st }, { data: ds }] = await Promise.all([
     supabase.from('profiles').select('id, full_name, updated_dieta').eq('role', 'alumna').eq('active', true).order('full_name'),
     supabase.from('diets').select('student_id, data'),

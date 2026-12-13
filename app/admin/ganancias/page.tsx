@@ -31,8 +31,9 @@ function Chart({ months, values, current }: { months: string[]; values: number[]
   );
 }
 
-export default async function Ganancias({ searchParams }: { searchParams: { mes?: string; ok?: string; error?: string; recibo?: string; monto?: string } }) {
-  const supabase = createClient();
+export default async function Ganancias({ searchParams: sp }: { searchParams: Promise<{ mes?: string; ok?: string; error?: string; recibo?: string; monto?: string }> }) {
+  const searchParams = await sp;
+  const supabase = await createClient();
   const k = /^\d{4}-\d{2}$/.test(searchParams.mes || '') ? searchParams.mes! : monthKey(todayAR());
   const months = monthsBack(k, 6);
   const year = k.slice(0, 4);
