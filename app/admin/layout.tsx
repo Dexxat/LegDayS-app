@@ -37,6 +37,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           { href: '/admin/rutinas', label: 'Rutinas' },
           { href: '/admin/dietas', label: 'Dietas' },
           { href: '/admin/ejercicios', label: 'Ejercicios' },
+          { href: '/admin/progreso', label: 'Pesos' },
           { href: '/admin/ganancias', label: 'Ganancias' },
           { href: '/admin/avisos', label: 'Avisos', badge: attention },
           { href: '/admin/cuenta', label: 'Mi cuenta' },
