@@ -23,8 +23,9 @@ function state(m: { channel?: string; status: string; wa_message_id: string | nu
   return { k: 'warn', t: 'Enviado · sin confirmación de entrega' };
 }
 
-export default async function Avisos({ searchParams }: { searchParams: { ok?: string; error?: string } }) {
-  const supabase = createClient();
+export default async function Avisos({ searchParams: sp }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const searchParams = await sp;
+  const supabase = await createClient();
   const today = todayAR();
   const [{ data: st }, { data: msgs }, holidays, { data: waLog }] = await Promise.all([
     supabase.from('profiles').select('*').eq('role', 'alumna').eq('active', true).not('next_due', 'is', null).order('next_due'),

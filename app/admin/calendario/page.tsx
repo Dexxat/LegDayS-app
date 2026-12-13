@@ -5,8 +5,9 @@ import { createClient, type Profile } from '@/lib/supabase/server';
 import { DAYS, parse, todayAR } from '@/lib/dates';
 import { addSlot, deleteSlot } from '../actions';
 
-export default async function Calendario({ searchParams }: { searchParams: { ok?: string; error?: string; avisar?: string } }) {
-  const supabase = createClient();
+export default async function Calendario({ searchParams: sp }: { searchParams: Promise<{ ok?: string; error?: string; avisar?: string }> }) {
+  const searchParams = await sp;
+  const supabase = await createClient();
   const [{ data: slots }, { data: st }] = await Promise.all([
     supabase.from('slots').select('*, slot_students(student_id)').order('start_time'),
     supabase.from('profiles').select('id, full_name, phone').eq('role', 'alumna').eq('active', true).order('full_name'),

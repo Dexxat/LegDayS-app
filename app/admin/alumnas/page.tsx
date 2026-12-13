@@ -30,8 +30,9 @@ function StudentForm({ s }: { s?: Profile }) {
   );
 }
 
-export default async function Alumnas({ searchParams }: { searchParams: { editar?: string; nueva?: string; ok?: string; error?: string; bienvenida?: string } }) {
-  const supabase = createClient();
+export default async function Alumnas({ searchParams: sp }: { searchParams: Promise<{ editar?: string; nueva?: string; ok?: string; error?: string; bienvenida?: string }> }) {
+  const searchParams = await sp;
+  const supabase = await createClient();
   const [{ data }, holidays] = await Promise.all([
     supabase.from('profiles').select('*').eq('role', 'alumna').order('full_name'),
     loadHolidays(),

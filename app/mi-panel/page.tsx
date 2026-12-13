@@ -16,14 +16,15 @@ export const dynamic = 'force-dynamic';
 const TABS = [['semana', 'Mi semana'], ['rutina', 'Rutina'], ['dieta', 'Dieta'], ['progreso', 'Mis pesos'], ['ejercicios', 'Ejercicios'], ['cuota', 'Mi cuota'], ['cuenta', 'Mi cuenta']] as const;
 const isNew = (ts: string | null) => !!ts && Date.now() - new Date(ts).getTime() < 3 * 864e5;
 
-export default async function MiPanel({ searchParams }: { searchParams: { ver?: string; ej?: string; periodo?: string; ok?: string; error?: string } }) {
+export default async function MiPanel({ searchParams: sp }: { searchParams: Promise<{ ver?: string; ej?: string; periodo?: string; ok?: string; error?: string }> }) {
+  const searchParams = await sp;
   const me = await getCurrentProfile();
   if (!me) redirect('/login');
   if (me.role === 'admin') redirect('/admin');
   if (!me.active) redirect('/salir?motivo=pausada');
   const ver = TABS.some(([k]) => k === searchParams.ver) ? searchParams.ver! : 'semana';
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: r }, { data: d }, { data: slots }, { data: pays }, { data: exRows }, { data: wRows }, holidays] = await Promise.all([
     supabase.from('routines').select('data').eq('student_id', me.id).maybeSingle(),
     supabase.from('diets').select('data').eq('student_id', me.id).maybeSingle(),

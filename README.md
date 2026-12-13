@@ -2,7 +2,7 @@
 
 Web para la entrenadora y sus alumnas: acceso con usuario y contraseña, calendario semanal, rutinas, dietas, biblioteca de ejercicios con animaciones, PDF descargable, ganancias y avisos a las alumnas por mail automático y por WhatsApp (botón con el mensaje listo).
 
-**Tecnología:** Next.js 14 (web) · Supabase (usuarios y base de datos) · Gmail o Resend (mails) · WhatsApp con links wa.me (la API de Meta queda lista pero apagada) · Vercel (hosting y tarea diaria) · dominio propio.
+**Tecnología:** Next.js 16 (web) · Supabase (usuarios y base de datos) · Gmail o Resend (mails) · WhatsApp con links wa.me (la API de Meta queda lista pero apagada) · Vercel (hosting y tarea diaria) · dominio propio.
 
 ## Qué hace
 

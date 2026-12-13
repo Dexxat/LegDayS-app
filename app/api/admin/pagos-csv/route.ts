@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   if (!me || me.role !== 'admin') return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const mes = req.nextUrl.searchParams.get('mes') || '';
   if (!/^\d{4}-\d{2}$/.test(mes)) return NextResponse.json({ error: 'Mes inválido' }, { status: 400 });
-  const supabase = createClient();
+  const supabase = await createClient();
   const [y, m] = mes.split('-').map(Number);
   const last = new Date(y, m, 0).getDate();
   const { data } = await supabase.from('payments').select('paid_on, amount, method, profiles(full_name)')

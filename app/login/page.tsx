@@ -1,7 +1,8 @@
 import Brand from '@/components/Brand';
 import { login } from './actions';
 
-export default function LoginPage({ searchParams }: { searchParams: { error?: string } }) {
+export default async function LoginPage({ searchParams: sp }: { searchParams: Promise<{ error?: string }> }) {
+  const searchParams = await sp;
   return (
     <div className="login-wrap">
       <div className="login">

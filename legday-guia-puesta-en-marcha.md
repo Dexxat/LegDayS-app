@@ -2,7 +2,7 @@
 
 Web para la entrenadora y sus alumnas: acceso con usuario y contraseña, calendario semanal, rutinas, dietas, biblioteca de ejercicios con animaciones, PDF descargable, ganancias y avisos automáticos por WhatsApp.
 
-**Tecnología:** Next.js 14 (web) · Supabase (usuarios y base de datos) · WhatsApp Cloud API de Meta (mensajes) · Vercel (hosting y tarea diaria) · dominio propio `.com.ar`.
+**Tecnología:** Next.js 16 (web) · Supabase (usuarios y base de datos) · WhatsApp Cloud API de Meta (mensajes) · Vercel (hosting y tarea diaria) · dominio propio `.com.ar`.
 
 ## Qué hace
 
@@ -94,7 +94,7 @@ El prototipo sirve para probar el diseño y los flujos. Los datos quedan solo en
 ### Levantar la web real en tu computadora
 La web real lee todo de Supabase. **Sin el archivo `.env.local` con los datos de Supabase, la página da error 500** ("Your project's URL and Key are required").
 
-Requisitos: **Node.js 20 LTS** (nodejs.org) y un proyecto gratuito de Supabase (paso 2 de la puesta en marcha). WhatsApp no hace falta para probar.
+Requisitos: **Node.js 20.9 o superior (recomendado 22 LTS)** (nodejs.org) y un proyecto gratuito de Supabase (paso 2 de la puesta en marcha). WhatsApp no hace falta para probar.
 
 1. En la terminal de VS Code (*Terminal → Nueva terminal*), dentro de la carpeta `legday`:
    ```bash

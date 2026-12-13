@@ -6,8 +6,9 @@ import { fmtDate } from '@/lib/dates';
 import { emptyRoutine, type Routine } from '@/lib/types';
 import type { WeightLog } from '@/lib/pesos';
 
-export default async function Progreso({ searchParams }: { searchParams: { alumna?: string; ej?: string; periodo?: string; ok?: string; error?: string } }) {
-  const supabase = createClient();
+export default async function Progreso({ searchParams: sp }: { searchParams: Promise<{ alumna?: string; ej?: string; periodo?: string; ok?: string; error?: string }> }) {
+  const searchParams = await sp;
+  const supabase = await createClient();
   const { data: st } = await supabase.from('profiles').select('id, full_name').eq('role', 'alumna').eq('active', true).order('full_name');
   const students = st || [];
   const sel = students.find((s: any) => s.id === searchParams.alumna);

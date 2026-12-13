@@ -15,7 +15,7 @@ export async function changePassword(formData: FormData) {
   if (next !== confirm) go('error', 'Las dos contraseñas nuevas no coinciden.');
   if (next === current) go('error', 'La contraseña nueva tiene que ser distinta de la actual.');
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user?.email) redirect('/login');
   const { error: wrong } = await supabase.auth.signInWithPassword({ email: user.email, password: current });

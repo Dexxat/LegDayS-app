@@ -4,7 +4,7 @@ import { fmtStamp } from '@/lib/dates';
 import type { Routine } from '@/lib/types';
 
 export default async function Rutinas() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: st }, { data: rs }, { data: ex }] = await Promise.all([
     supabase.from('profiles').select('id, full_name, updated_rutina').eq('role', 'alumna').eq('active', true).order('full_name'),
     supabase.from('routines').select('student_id, data'),
